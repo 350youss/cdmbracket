@@ -436,6 +436,23 @@ body::after{
 
   <div class="section reveal">
     <span class="snum">06</span>
+    <h2>Projection saisons suivantes</h2>
+    <p class="shint">Effectif actuel uniquement : <b style="color:#fff">aucune recrue, vente ni prolongation</b>, salaires et amortissements constants. Un joueur sort quand son contrat expire. Les joueurs pr&ecirc;t&eacute;s sont suppos&eacute;s ne pas revenir.</p>
+    <div class="tblwrap">
+      <table class="impact-table">
+        <thead><tr><th>Poste</th><th id="proj-h0"></th><th id="proj-h1"></th><th id="proj-h2"></th></tr></thead>
+        <tbody id="proj-summary"></tbody>
+      </table>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="panel"><div class="ptitle" id="proj-out-title"></div><div id="proj-out"></div></div>
+      <div class="panel"><div class="ptitle" id="proj-in-title"></div><div id="proj-in"></div></div>
+    </div>
+    <p class="shint" style="margin-top:16px">Hors calcul : Emerson aurait une option de prolongation jusqu'en 2028 (Ouest-France) ; Balerdi (AS Roma) et Traor&eacute; (Genoa) sont pr&ecirc;t&eacute;s avec option d'achat et reviendraient si elle n'est pas lev&eacute;e. Salaires = estimations Capology &times; 1,5, pas des chiffres officiels du club.</p>
+  </div>
+
+  <div class="section reveal">
+    <span class="snum">07</span>
     <h2>Mouvements pris en compte</h2>
     <div class="tl" id="timeline"></div>
   </div>
@@ -481,6 +498,37 @@ function setTileStatus(tileId, status){
 }
 
 const RING_CIRC = 2 * Math.PI * 50; // r=50
+
+function renderProjection(c){
+  const y0 = parseInt((DATA.season || '2026-27').split('-')[0], 10);
+  const label = y => y + '/' + String(y + 1).slice(2);
+  const den = (DATA.denominator_estimate || {}).produits_estimes || null;
+  const r1 = n => Math.round(n * 10) / 10;
+  const years = [y0, y0 + 1, y0 + 2].map(y => {
+    const list = c.sf.filter(p => y === y0 || (!p.on_loan && p.contract_end_year > y));
+    const wage = list.reduce((a,p) => a + (p.wage_estimated_loaded || 0), 0);
+    const amort = list.reduce((a,p) => a + (p.amortization_annual || 0), 0);
+    return {y, list, wage, amort, num: wage + amort + c.agentFees};
+  });
+  years.forEach((s,i) => document.getElementById('proj-h' + i).textContent = label(s.y) + (i === 0 ? ' (actuel)' : ''));
+  const row = (name, f) => `<tr><td>${name}</td>${years.map(s => `<td>${f(s)}</td>`).join('')}</tr>`;
+  document.getElementById('proj-summary').innerHTML =
+    row('Joueurs sous contrat', s => s.list.length) +
+    row('Masse salariale', s => fmt(r1(s.wage)) + ' M€') +
+    row('Évolution vs actuel', s => s.y === y0 ? '—' : fmtSigned(r1(s.wage - years[0].wage)) + ' M€') +
+    row('Amortissements', s => fmt(r1(s.amort)) + ' M€') +
+    row('Total avec agents', s => fmt(r1(s.num)) + ' M€') +
+    (den ? row('Ratio à ' + fmt(den) + ' M€ de produits, hors ventes', s => fmt(r1(s.num / den * 100)) + '%') : '');
+  const next = years[1];
+  const line = (p, extra) => `<div class="drow"><span class="lbl">${p.name}${extra}</span><span class="val">${p.wage_estimated_loaded ? fmt(r1(p.wage_estimated_loaded)) + ' M€' : 'salaire inconnu'}</span></div>`;
+  const byWage = (a,b) => (b.wage_estimated_loaded || 0) - (a.wage_estimated_loaded || 0);
+  const stay = [...next.list].sort(byWage);
+  const gone = c.sf.filter(p => !next.list.includes(p)).sort(byWage);
+  document.getElementById('proj-out-title').textContent = 'Plus là en ' + label(next.y) + ' (' + gone.length + ')';
+  document.getElementById('proj-in-title').textContent = 'Encore là en ' + label(next.y) + ' (' + stay.length + ')';
+  document.getElementById('proj-out').innerHTML = gone.map(p => line(p, p.on_loan ? ' · prêté' : ' · fin juin ' + p.contract_end_year)).join('');
+  document.getElementById('proj-in').innerHTML = stay.map(p => line(p, ' · ' + p.contract_end_year)).join('');
+}
 
 function render(){
   const c = computeCurrent(DATA);
@@ -576,6 +624,8 @@ function render(){
   buildSimTable();
   buildExtTable();
   renderAll();
+
+  renderProjection(c);
 
   // ---- timeline verticale ----
   const tl = document.getElementById('timeline');

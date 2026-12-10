@@ -340,7 +340,7 @@
    "fee": 0.0,
    "contract_years": null,
    "contract_years_basis": "arrivé libre",
-   "contract_end_year": null,
+   "contract_end_year": 2027,
    "amortization_annual": 0.0,
    "wage_capology_gross": 0.27,
    "wage_estimated_loaded": 0.405,
